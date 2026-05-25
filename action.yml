@@ -1,0 +1,56 @@
+name: 'Quality Guard'
+description: 'AI-powered code review for pull requests — any provider, any model'
+author: 'Quality Guard'
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  github-token:
+    description: 'GitHub token with pull-requests:write permission'
+    required: true
+  api-key:
+    description: 'API key for the configured LLM provider (always store as a secret)'
+    required: true
+  provider:
+    description: 'LLM provider: anthropic, openai, or openai_compatible. Leave empty to use the config file value (default: anthropic).'
+    required: false
+    default: ''
+  model:
+    description: 'Model ID. Leave empty to use the config file value (default: claude-opus-4-7).'
+    required: false
+    default: ''
+  base-url:
+    description: 'Custom base URL — required for OpenAI-compatible endpoints (Azure, Groq, Together, OpenRouter, Ollama, vLLM, Gemini OpenAI-compat, etc.).'
+    required: false
+    default: ''
+  config-path:
+    description: 'Path to guard_config.yaml relative to the repo root'
+    required: false
+    default: '.github/guard_config.yaml'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install Quality Guard dependencies
+      shell: bash
+      run: pip install --quiet -r "${{ github.action_path }}/requirements.txt"
+
+    - name: Run Quality Guard
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        LLM_API_KEY: ${{ inputs.api-key }}
+        GUARD_PROVIDER: ${{ inputs.provider }}
+        GUARD_MODEL: ${{ inputs.model }}
+        GUARD_BASE_URL: ${{ inputs.base-url }}
+        GUARD_CONFIG_PATH: ${{ inputs.config-path }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPO_OWNER: ${{ github.repository_owner }}
+        REPO_NAME: ${{ github.event.repository.name }}
+      run: python "${{ github.action_path }}/src/main.py"
